@@ -135,7 +135,7 @@ single **arbiter thread** owns the model and the GPU. Work arrives on a priority
 
 See `tests/results/RESULTS.md` for the full matrix with per-test evidence.
 
-**Overall: pytest 104 passed / 0 failed / 4 skipped · browser E2E 76 / 76 · PostgreSQL replay 118,436 statements, 0 incompatibilities.** The 4 skipped tests are the model acceptance tests (MA-1..4), which need the target GPU and your weights.
+**Overall: pytest 106 passed / 0 failed / 4 skipped (final run, 22 Nov 2026, v3.6.11) · browser E2E 76 / 76 · PostgreSQL replay 118,436 statements, 0 incompatibilities.** The 4 skipped tests are the model acceptance tests (MA-1..4), which need the target GPU and your weights.
 
 **Iteration 3.4 (UI redesign), affected areas re-run:** live, Test Mode, batch, segments, report-snapshot and the new UI-support tests: 55 passed (`test_scenario1_live`, `test_test_mode`, `test_scenario3_batch`, `test_segments`, `test_report_snapshots`, `test_ui_support`). Browser walkthrough rewritten for the new layout: **E2E 54 / 54** (3.5), including:
 - UI-1 the System drawer;
