@@ -1,6 +1,71 @@
 # AI Insights Digital Triplet Platform: Mooring Line Defect Monitoring
 
-YOLOv11 + FastAPI + React digital twin for offshore mooring-line inspection with a BlueROV2.
+Final year project, Universiti Teknologi PETRONAS (May – Dec 2026). Supervised by Assoc. Prof. Dr. Noreen Izza Arshad.
+
+**A feasibility study: can ROV video, ROV telemetry and a defect detector be combined into one inspection platform that works as a whole?**
+
+Current mooring monitoring can tell which line has a problem, but not where along the line the defect is. Engineers then go through ROV or diver footage by hand to find it. This platform runs a YOLOv11n detector on the video, ties every defect sighting to the ROV's depth and zone, saves short incident clips, and drafts an inspection report that an engineer checks and approves. The aim is for engineers to review flagged clips instead of whole dives.
+
+The name follows the Digital Triplet idea (Umeda et al., 2019): the physical asset, its digital model, and a third layer where AI supports the engineer's decisions, which here is the report assistant.
+
+![Live tab in Test Mode: chain specimen footage streamed as the ROV camera, with a deformation flagged and an incident clip saved](docs/live-test-mode.png)
+*Live tab in Test Mode: footage of the chain specimen streamed as the ROV camera, with simulated telemetry. The detector has flagged a deformation and saved an incident clip at the ROV's depth.*
+
+## What it does
+
+- **Two pipelines, one GPU.** Live video and imported dives are analysed by separate pipelines that share one GPU through a custom arbiter, which always serves live frames first.
+- **Incident clips that ignore flicker.** A 5-second clip is saved when a deformation is seen on 3 of the last 5 analysed frames, so a one-frame false detection doesn't trigger it.
+- **Defects tied to depth.** Each defect event is placed in a depth zone (Splash, Mid-Water, Touchdown) from the ROV's depth reading. With no depth data, there is no zone; telemetry is never made up.
+- **Checked AI reports.** Gemini drafts the report from database facts and key frames. Every claim is checked against the database, and unsupported claims are regenerated or flagged. If Gemini is unavailable, a rule-based draft is written instead. An engineer edits, approves and locks the report, then exports a PDF in a client template.
+- **Test Mode.** A MAVLink simulator and a replayed video stand in for the vehicle, and everything recorded is tagged TEST.
+- **Safe imports.** Files are fingerprinted (SHA-256) so duplicates are caught, and batch runs checkpoint and resume after a crash.
+
+## Results
+
+The acceptance criteria were fixed before anything was measured.
+
+- **37 requirements** (30 functional, 7 non-functional), each traced to its tests and evidence.
+- **106 automated tests** passed (pytest) and **76 of 76 browser checks** passed (Playwright).
+- **10 of 13 acceptance criteria** met.
+
+Platform highlights:
+- Live frames waited 28.2 ms (p95) for the GPU while batch work ran, compared with 354 ms when batch work ran as one block.
+- Live analysis kept 64.5% of its solo rate while a dive was being analysed in the background (target: 60%).
+- After a crash, batch analysis resumed with all 240 frames processed and no duplicates.
+- The claim check caught a made-up event and a made-up depth in AI drafts.
+
+**The main weak point is the detector.** It runs fast enough for live video (19 ms median per frame on an RTX 5060 laptop GPU), but it did not meet its accuracy targets. It was trained mainly on synthetic Blender renders, and that accuracy did not carry over to real chain. A better real-world dataset is the main next step.
+
+## Scope and limits
+
+This is a feasibility study, not a field-ready system.
+- Real footage came from a 34-link galvanised chain specimen with 4 artificial defects (2 cuts, a bend and a V-kink), filmed on a smartphone in a box of clear water.
+- The ROV link is built for BlueROV2 / ArduSub MAVLink telemetry, but it has only been tested with a simulator, not a physical ROV.
+- Not claimed: offshore performance, real pitting or corrosion, link-level location, or industry review.
+
+## Built with
+
+Python · FastAPI (REST, WebSocket, MJPEG) · Ultralytics YOLOv11n · React + TypeScript (Vite) · SQLite (WAL), optional PostgreSQL / AWS RDS · pymavlink · Gemini API · reportlab · pytest · Playwright
+
+## Documentation
+
+- [Test Plan](docs/4.%20Test%20Plan%20AI%20Insights%20Digital%20Triplet%20Platform.pdf)
+- [Test Outcomes](docs/5.%20Test%20Outcomes%20AI%20Insights%20Digital%20Triplet%20Platform%20%28v3.6.11%29.pdf)
+- [System Design](docs/3.%20System%20Design%20AI%20Insights%20Digital%20Triplet%20Platform%20%28v3.6.11%29.pdf)
+- [Bug Log](docs/6.%20Bug%20Log%20AI%20Insights%20Digital%20Triplet%20Platform%20%28v3.6.11%29.pdf)
+- [Changelog](docs/2.%20Changelog%20AI%20Insights%20Digital%20Triplet%20Platform%20%28v3.6.11%29.pdf)
+- [Model Development Record](docs/7.%20Model%20Development%20Record%20Mooring%20Chain%20Defect%20Detector%20%28v3.6.11%29.pdf)
+- [Installation and Operations Guide](docs/1.%20Installation%20and%20Operations%20Guide%20AI%20Insights%20Digital%20Triplet%20Platform%20%28v3.6.11%29.pdf)
+- [V&V report](docs/VV_REPORT.md): requirements traceability and test results
+
+---
+
+# Operator guide
+
+Everything below is for installing, running and operating the platform.
+
+## Project layout
+
 Two isolated pipelines (live / batch) share one GPU through an arbiter. Inspection state lives in
 SQLite (WAL), and ROV sensor data lives in a separate sensor database.
 
@@ -103,7 +168,9 @@ New database columns are added automatically on the next start. Re-run the insta
 `pip install -r backend/requirements.txt` (Python side) or `npm install` in `frontend/` (UI side).
 Then restart the backend and refresh the browser (with `npm run dev` the UI reloads by itself).
 
-## Connecting the BlueROV2
+## Connecting a BlueROV2
+
+> **Not yet tested with a physical vehicle.** These steps are for a BlueROV2 running BlueOS, but the platform has only been run against the simulator (step 4).
 
 1. **Telemetry.** In BlueOS, go to *Vehicle → MAVLink Endpoints* and add a **UDP Client** to `<this PC's IP>:14551`.
    QGroundControl keeps using 14550. To use another address, set `FYP_MAVLINK_URL` (default `udpin:0.0.0.0:14551`).
